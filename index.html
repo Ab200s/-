@@ -1,0 +1,1812 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>بورس گروه | Group Bourse</title>
+<!-- Firebase SDK از CDN رسمی Google -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<style>
+/* ==========================================================================
+   DESIGN TOKENS
+   بک‌گراند تیره + شیشه‌ای (Glassmorphism) + سبز/قرمز برای رشد و افت
+   ========================================================================== */
+:root{
+  --bg-0:#070b10;
+  --bg-1:#0c131b;
+  --bg-2:#111a24;
+  --glass:rgba(255,255,255,0.045);
+  --glass-brd:rgba(255,255,255,0.09);
+  --glass-brd-strong:rgba(255,255,255,0.16);
+  --text-0:#eaf1f7;
+  --text-1:#aab8c6;
+  --text-2:#6d7d8c;
+  --green:#12d69a;
+  --green-soft:rgba(18,214,154,0.14);
+  --red:#ff4d5e;
+  --red-soft:rgba(255,77,94,0.14);
+  --amber:#ffb84d;
+  --blue:#4da8ff;
+  --purple:#a780ff;
+  --radius-lg:22px;
+  --radius-md:16px;
+  --radius-sm:10px;
+  --radius-pill:999px;
+  --shadow-1:0 10px 30px rgba(0,0,0,0.35);
+  --font-fa:'Vazirmatn','IRANSansX','Segoe UI',Tahoma,Arial,sans-serif;
+}
+
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:
+    radial-gradient(1200px 600px at 15% -10%, rgba(18,214,154,0.10), transparent 60%),
+    radial-gradient(1000px 700px at 110% 10%, rgba(77,168,255,0.10), transparent 55%),
+    linear-gradient(180deg,var(--bg-0),var(--bg-1) 40%,var(--bg-0));
+  color:var(--text-0);
+  font-family:var(--font-fa);
+  min-height:100vh;
+  -webkit-tap-highlight-color:transparent;
+  overflow-x:hidden;
+}
+::selection{background:var(--green-soft);color:var(--text-0);}
+::-webkit-scrollbar{width:8px;height:8px;}
+::-webkit-scrollbar-thumb{background:var(--glass-brd-strong);border-radius:10px;}
+::-webkit-scrollbar-track{background:transparent;}
+
+a,button,input,select{font-family:inherit;}
+button{cursor:pointer;}
+
+.glass{
+  background:var(--glass);
+  border:1px solid var(--glass-brd);
+  backdrop-filter:blur(18px) saturate(140%);
+  -webkit-backdrop-filter:blur(18px) saturate(140%);
+  border-radius:var(--radius-lg);
+  box-shadow:var(--shadow-1);
+}
+
+.container{max-width:1360px;margin:0 auto;padding:0 18px;}
+
+/* ---------------- HEADER ---------------- */
+header.topbar{
+  position:sticky;top:0;z-index:50;
+  background:rgba(7,11,16,0.72);
+  backdrop-filter:blur(16px);
+  -webkit-backdrop-filter:blur(16px);
+  border-bottom:1px solid var(--glass-brd);
+}
+.topbar-inner{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 18px;max-width:1360px;margin:0 auto;gap:14px;flex-wrap:wrap;
+}
+.brand{display:flex;align-items:center;gap:10px;}
+.brand-logo{
+  width:40px;height:40px;border-radius:12px;
+  background:linear-gradient(135deg,var(--green),var(--blue));
+  display:flex;align-items:center;justify-content:center;
+  font-weight:900;font-size:18px;color:#04120d;
+  box-shadow:0 0 20px rgba(18,214,154,0.35);
+  flex-shrink:0;
+}
+.brand-text b{font-size:17px;letter-spacing:.3px;display:block;}
+.brand-text span{font-size:11px;color:var(--text-2);}
+
+.topbar-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.clock-box{
+  display:flex;flex-direction:column;align-items:flex-end;
+  font-variant-numeric:tabular-nums;
+  padding:6px 14px;border-radius:var(--radius-pill);
+  background:var(--glass);border:1px solid var(--glass-brd);
+}
+.clock-box b{font-size:14px;}
+.clock-box span{font-size:10px;color:var(--text-2);}
+
+.btn{
+  border:1px solid var(--glass-brd);
+  background:var(--glass);
+  color:var(--text-0);
+  padding:10px 18px;
+  border-radius:var(--radius-pill);
+  font-size:13px;
+  font-weight:700;
+  display:inline-flex;align-items:center;gap:6px;
+  transition:.18s ease;
+}
+.btn:hover{border-color:var(--glass-brd-strong);transform:translateY(-1px);}
+.btn:active{transform:translateY(0);}
+.btn-primary{background:linear-gradient(135deg,var(--green),#0aa478);border:none;color:#04140f;}
+.btn-danger{background:linear-gradient(135deg,var(--red),#b8202f);border:none;color:#2a0507;}
+.btn-amber{background:linear-gradient(135deg,var(--amber),#cc8a1f);border:none;color:#2a1a02;}
+.btn-ghost{background:transparent;}
+.btn-sm{padding:7px 12px;font-size:12px;border-radius:10px;}
+.btn-block{width:100%;justify-content:center;}
+.btn[disabled]{opacity:.4;cursor:not-allowed;}
+
+/* ---------------- TICKER TAPE (signature element) ---------------- */
+.ticker-wrap{
+  overflow:hidden;white-space:nowrap;
+  border-bottom:1px solid var(--glass-brd);
+  background:linear-gradient(90deg,rgba(18,214,154,0.06),rgba(77,168,255,0.06));
+  padding:8px 0;
+}
+.ticker-track{
+  display:inline-flex;gap:28px;
+  animation:tickerScroll 32s linear infinite;
+  padding-inline-start:100%;
+}
+.ticker-wrap:hover .ticker-track{animation-play-state:paused;}
+@keyframes tickerScroll{from{transform:translateX(0);}to{transform:translateX(-100%);}}
+.tick-item{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--text-1);font-variant-numeric:tabular-nums;}
+.tick-item b{color:var(--text-0);}
+.tick-up{color:var(--green);}
+.tick-down{color:var(--red);}
+
+/* ---------------- DASHBOARD STATS ---------------- */
+.dash-grid{
+  display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin:22px 0;
+}
+@media(max-width:1000px){.dash-grid{grid-template-columns:repeat(2,1fr);}}
+@media(max-width:520px){.dash-grid{grid-template-columns:1fr 1fr;}}
+.stat-card{
+  padding:18px;position:relative;overflow:hidden;
+}
+.stat-card .ic{
+  width:34px;height:34px;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:16px;margin-bottom:10px;
+}
+.stat-card .lbl{font-size:11.5px;color:var(--text-2);margin-bottom:4px;}
+.stat-card .val{font-size:21px;font-weight:800;font-variant-numeric:tabular-nums;}
+.stat-card .sub{font-size:11px;margin-top:5px;font-weight:700;}
+.stat-glow{position:absolute;inset:auto -30px -30px auto;width:100px;height:100px;border-radius:50%;filter:blur(30px);opacity:.35;}
+
+/* ---------------- SECTION HEADINGS ---------------- */
+.sec-head{display:flex;align-items:center;justify-content:space-between;margin:30px 0 14px;flex-wrap:wrap;gap:10px;}
+.sec-head h2{font-size:16px;margin:0;display:flex;align-items:center;gap:8px;}
+.sec-head h2 .dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);}
+.sec-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+
+input[type=text],input[type=number],input[type=search],select,textarea{
+  background:rgba(255,255,255,0.04);
+  border:1px solid var(--glass-brd);
+  color:var(--text-0);
+  padding:9px 14px;border-radius:12px;font-size:13px;outline:none;
+  transition:.15s;
+}
+input::placeholder,textarea::placeholder{color:var(--text-2);}
+input:focus,select:focus,textarea:focus{border-color:var(--green);box-shadow:0 0 0 3px var(--green-soft);}
+select{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0l5 6 5-6z' fill='%23aab8c6'/></svg>");background-repeat:no-repeat;background-position:left 12px center;padding-left:28px;}
+
+/* ---------------- STOCK CARDS GRID ---------------- */
+.stocks-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;}
+.stock-card{
+  padding:16px;cursor:pointer;position:relative;
+  transition:transform .18s ease, box-shadow .18s ease, border-color .18s;
+}
+.stock-card:hover{transform:translateY(-3px);border-color:var(--glass-brd-strong);}
+.stock-card .row1{display:flex;justify-content:space-between;align-items:flex-start;}
+.sc-symbol-badge{
+  width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;
+  font-weight:900;font-size:13px;color:#04140f;flex-shrink:0;
+}
+.sc-name{font-size:13.5px;font-weight:800;margin:0;}
+.sc-symbol{font-size:11px;color:var(--text-2);}
+.sc-price-row{display:flex;align-items:baseline;gap:8px;margin-top:12px;}
+.sc-price{font-size:22px;font-weight:900;font-variant-numeric:tabular-nums;}
+.sc-change{font-size:12.5px;font-weight:800;padding:3px 9px;border-radius:var(--radius-pill);display:inline-flex;align-items:center;gap:3px;}
+.chg-up{color:var(--green);background:var(--green-soft);}
+.chg-down{color:var(--red);background:var(--red-soft);}
+.sc-arrow{display:inline-block;animation:arrowPulse .9s ease;}
+@keyframes arrowPulse{0%{transform:translateY(4px);opacity:0;}100%{transform:translateY(0);opacity:1;}}
+.sc-chart{width:100%;height:64px;display:block;margin-top:10px;border-radius:10px;overflow:hidden;}
+.sc-foot{display:flex;justify-content:space-between;font-size:11px;color:var(--text-2);margin-top:8px;}
+.sc-news-badge{
+  margin-top:10px;font-size:11px;padding:7px 10px;border-radius:10px;
+  background:rgba(255,184,77,0.10);color:var(--amber);border:1px solid rgba(255,184,77,0.25);
+  display:flex;gap:6px;align-items:flex-start;line-height:1.6;
+}
+.sc-actions{display:flex;gap:8px;margin-top:12px;}
+
+/* ---------------- FLASH ANIMATION on price change ---------------- */
+@keyframes flashGreen{0%{box-shadow:0 0 0 0 rgba(18,214,154,0.55);}100%{box-shadow:0 0 0 14px rgba(18,214,154,0);}}
+@keyframes flashRed{0%{box-shadow:0 0 0 0 rgba(255,77,94,0.55);}100%{box-shadow:0 0 0 14px rgba(255,77,94,0);}}
+.flash-up{animation:flashGreen .7s ease;}
+.flash-down{animation:flashRed .7s ease;}
+
+/* ---------------- LAYOUT: main grid with sidebar ---------------- */
+.layout{display:grid;grid-template-columns:2.1fr 1fr;gap:16px;align-items:start;}
+@media(max-width:980px){.layout{grid-template-columns:1fr;}}
+.side-stack{display:grid;gap:16px;}
+.panel{padding:18px;}
+.panel h3{margin:0 0 12px;font-size:14px;display:flex;align-items:center;gap:8px;}
+
+/* ---------------- TABLE ---------------- */
+.table-wrap{overflow-x:auto;border-radius:var(--radius-lg);}
+table{width:100%;border-collapse:collapse;min-width:680px;}
+thead th{
+  text-align:right;font-size:11.5px;color:var(--text-2);font-weight:700;
+  padding:12px 14px;border-bottom:1px solid var(--glass-brd);cursor:pointer;user-select:none;
+  white-space:nowrap;
+}
+thead th:hover{color:var(--text-0);}
+thead th .arrow{font-size:9px;opacity:.6;margin-inline-start:3px;}
+tbody td{padding:12px 14px;font-size:13px;border-bottom:1px solid rgba(255,255,255,0.04);white-space:nowrap;}
+tbody tr{transition:background .15s;}
+tbody tr:hover{background:rgba(255,255,255,0.03);}
+.td-name{display:flex;align-items:center;gap:8px;}
+.mini-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;}
+
+/* ---------------- PORTFOLIO ---------------- */
+.wallet-hero{
+  display:flex;flex-direction:column;gap:4px;padding:16px;border-radius:16px;
+  background:linear-gradient(135deg,rgba(18,214,154,0.14),rgba(77,168,255,0.10));
+  border:1px solid var(--glass-brd);margin-bottom:12px;
+}
+.wallet-hero .lbl{font-size:11px;color:var(--text-1);}
+.wallet-hero .val{font-size:24px;font-weight:900;font-variant-numeric:tabular-nums;}
+.user-select-row{display:flex;gap:8px;margin-bottom:12px;}
+.holding-row{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:10px 0;border-bottom:1px dashed rgba(255,255,255,0.08);font-size:12.5px;
+}
+.holding-row:last-child{border-bottom:none;}
+
+/* ---------------- RANKINGS ---------------- */
+.rank-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.05);}
+.rank-row:last-child{border-bottom:none;}
+.rank-num{
+  width:24px;height:24px;border-radius:50%;background:var(--glass);border:1px solid var(--glass-brd);
+  display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;flex-shrink:0;
+}
+.rank-num.top1{background:linear-gradient(135deg,#ffd76a,#ff9f43);color:#3a2200;border:none;}
+.rank-name{flex:1;font-size:12.5px;font-weight:700;}
+.rank-val{font-size:12.5px;font-weight:800;font-variant-numeric:tabular-nums;}
+
+/* ---------------- NEWS FEED ---------------- */
+.news-item{padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.05);}
+.news-item:last-child{border-bottom:none;}
+.news-item .meta{display:flex;justify-content:space-between;font-size:10.5px;color:var(--text-2);margin-bottom:4px;}
+.news-item .body{font-size:12.5px;line-height:1.7;color:var(--text-0);}
+.news-item .tag{color:var(--green);font-weight:800;}
+
+/* ---------------- MODALS ---------------- */
+.overlay{
+  position:fixed;inset:0;background:rgba(3,6,9,0.72);backdrop-filter:blur(6px);
+  display:none;align-items:center;justify-content:center;z-index:200;padding:16px;
+  animation:fadeIn .15s ease;
+}
+@keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+.overlay.show{display:flex;}
+.modal{
+  width:100%;max-width:560px;max-height:88vh;overflow-y:auto;padding:22px;
+  animation:modalPop .18s ease;
+}
+.modal.modal-wide{max-width:800px;}
+@keyframes modalPop{from{transform:scale(.96);opacity:0;}to{transform:scale(1);opacity:1;}}
+.modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;}
+.modal-head h3{margin:0;font-size:16px;display:flex;align-items:center;gap:10px;}
+.close-x{
+  width:32px;height:32px;border-radius:50%;background:var(--glass);border:1px solid var(--glass-brd);
+  display:flex;align-items:center;justify-content:center;font-size:15px;color:var(--text-1);flex-shrink:0;
+}
+.close-x:hover{color:var(--red);border-color:var(--red);}
+
+.field{margin-bottom:12px;}
+.field label{display:block;font-size:11.5px;color:var(--text-2);margin-bottom:6px;}
+.field input,.field select,.field textarea{width:100%;}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.tabbar{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap;background:rgba(255,255,255,0.03);padding:5px;border-radius:14px;}
+.tabbar button{
+  flex:1;min-width:90px;padding:9px 10px;border-radius:10px;border:none;background:transparent;color:var(--text-2);font-size:12px;font-weight:700;
+}
+.tabbar button.active{background:var(--glass);color:var(--text-0);border:1px solid var(--glass-brd-strong);}
+.tabpane{display:none;}
+.tabpane.active{display:block;}
+
+.list-manage{max-height:200px;overflow-y:auto;border:1px solid var(--glass-brd);border-radius:12px;padding:6px;}
+.list-manage-row{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:8px;font-size:12.5px;}
+.list-manage-row:hover{background:rgba(255,255,255,0.04);}
+
+.hint{font-size:11px;color:var(--text-2);margin-top:6px;line-height:1.6;}
+.divider{height:1px;background:var(--glass-brd);margin:16px 0;}
+.color-swatches{display:flex;gap:8px;flex-wrap:wrap;}
+.swatch{width:28px;height:28px;border-radius:50%;border:2px solid transparent;cursor:pointer;}
+.swatch.sel{border-color:#fff;}
+
+.pnl-pos{color:var(--green);}
+.pnl-neg{color:var(--red);}
+
+.empty-state{text-align:center;padding:40px 20px;color:var(--text-2);font-size:13px;}
+
+footer{text-align:center;padding:30px 16px 40px;color:var(--text-2);font-size:11.5px;}
+
+/* toast */
+#toastBox{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:400;display:flex;flex-direction:column;gap:8px;align-items:center;}
+.toast{
+  padding:11px 20px;border-radius:var(--radius-pill);font-size:12.5px;font-weight:700;
+  background:rgba(15,20,26,0.92);border:1px solid var(--glass-brd-strong);backdrop-filter:blur(10px);
+  animation:toastIn .2s ease, toastOut .3s ease 2.2s forwards;
+  box-shadow:var(--shadow-1);
+}
+@keyframes toastIn{from{transform:translateY(10px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+@keyframes toastOut{to{opacity:0;transform:translateY(-8px);}}
+.toast.ok{border-color:rgba(18,214,154,0.4);color:var(--green);}
+.toast.err{border-color:rgba(255,77,94,0.4);color:var(--red);}
+
+@media(max-width:600px){
+  .brand-text b{font-size:15px;}
+  .stat-card .val{font-size:17px;}
+  .dash-grid{gap:10px;}
+  .modal{padding:16px;}
+}
+@media(prefers-reduced-motion:reduce){
+  *{animation-duration:.001s !important;transition-duration:.001s !important;}
+}
+</style>
+</head>
+<body>
+
+<!-- ================= HEADER ================= -->
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-logo">B</div>
+      <div class="brand-text">
+        <b>بورس گروه</b>
+        <span>بازار سهام دوستانه • آنلاین در همین مرورگر</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="clock-box glass">
+        <b id="clockTime">--:--:--</b>
+        <span id="clockDate">-- -- ----</span>
+      </div>
+      <!-- نشانگر وضعیت اتصال Firebase -->
+      <div class="clock-box glass" style="flex-direction:row;gap:6px;align-items:center;">
+        <span id="fbStatusDot" style="width:8px;height:8px;border-radius:50%;background:var(--red);display:inline-block;flex-shrink:0;"></span>
+        <span id="fbStatusLbl" style="font-size:11px;color:var(--text-1);">در حال اتصال...</span>
+      </div>
+      <button class="btn btn-ghost" id="btnExport" title="خروجی JSON">⇩ خروجی</button>
+      <button class="btn btn-ghost" id="btnImportTrigger" title="ورودی JSON">⇧ ورودی</button>
+      <input type="file" id="fileImport" accept=".json" style="display:none;">
+      <button class="btn btn-amber" id="btnAdmin">🛡 ادمین</button>
+    </div>
+  </div>
+  <div class="ticker-wrap">
+    <div class="ticker-track" id="tickerTrack"></div>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- ================= DASHBOARD ================= -->
+  <div class="dash-grid">
+    <div class="stat-card glass">
+      <div class="stat-glow" style="background:var(--green);"></div>
+      <div class="ic" style="background:var(--green-soft);">📈</div>
+      <div class="lbl">شاخص کل بازار</div>
+      <div class="val" id="statIndex">۱۰۰۰.۰۰</div>
+      <div class="sub" id="statIndexChange">0.00%</div>
+    </div>
+    <div class="stat-card glass">
+      <div class="stat-glow" style="background:var(--blue);"></div>
+      <div class="ic" style="background:rgba(77,168,255,0.14);">💠</div>
+      <div class="lbl">تعداد سهام (نمادها)</div>
+      <div class="val" id="statStocksCount">0</div>
+      <div class="sub" style="color:var(--text-2);">نماد فعال در بازار</div>
+    </div>
+    <div class="stat-card glass">
+      <div class="stat-glow" style="background:var(--purple);"></div>
+      <div class="ic" style="background:rgba(167,128,255,0.14);">👥</div>
+      <div class="lbl">تعداد کاربران</div>
+      <div class="val" id="statUsersCount">0</div>
+      <div class="sub" style="color:var(--text-2);">معامله‌گر ثبت‌شده</div>
+    </div>
+    <div class="stat-card glass">
+      <div class="stat-glow" style="background:var(--amber);"></div>
+      <div class="ic" style="background:rgba(255,184,77,0.14);">💰</div>
+      <div class="lbl">ارزش کل بازار</div>
+      <div class="val" id="statMarketCap">0</div>
+      <div class="sub" style="color:var(--text-2);">تومان</div>
+    </div>
+    <div class="stat-card glass">
+      <div class="stat-glow" style="background:var(--red);"></div>
+      <div class="ic" style="background:rgba(255,77,94,0.14);">🕒</div>
+      <div class="lbl">آخرین بروزرسانی</div>
+      <div class="val" style="font-size:14px;" id="statLastUpdate">--</div>
+      <div class="sub" style="color:var(--text-2);">هر ۳ ثانیه</div>
+    </div>
+  </div>
+
+  <div class="layout">
+    <!-- ================= MAIN COLUMN ================= -->
+    <div>
+      <div class="sec-head">
+        <h2><span class="dot"></span> سهام اعضا</h2>
+        <div class="sec-tools">
+          <input type="search" id="searchBox" placeholder="جستجوی نام یا نماد...">
+          <select id="filterSelect">
+            <option value="all">همه</option>
+            <option value="up">فقط سبزها 📈</option>
+            <option value="down">فقط قرمزها 📉</option>
+          </select>
+        </div>
+      </div>
+      <div class="stocks-grid" id="stocksGrid"></div>
+
+      <div class="sec-head">
+        <h2><span class="dot" style="background:var(--blue);box-shadow:0 0 10px var(--blue);"></span> جدول بازار</h2>
+      </div>
+      <div class="glass table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-key="symbol">نماد <span class="arrow"></span></th>
+              <th data-key="name">نام <span class="arrow"></span></th>
+              <th data-key="price">قیمت <span class="arrow"></span></th>
+              <th data-key="changePercent">درصد تغییر <span class="arrow"></span></th>
+              <th data-key="lastChangeTs">آخرین تغییر <span class="arrow"></span></th>
+              <th data-key="volume">حجم <span class="arrow"></span></th>
+              <th data-key="marketCap">ارزش بازار <span class="arrow"></span></th>
+            </tr>
+          </thead>
+          <tbody id="marketTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="sec-head">
+        <h2><span class="dot" style="background:var(--amber);box-shadow:0 0 10px var(--amber);"></span> اخبار بازار</h2>
+      </div>
+      <div class="glass panel" id="newsFeedPanel">
+        <div id="newsFeedList"></div>
+      </div>
+    </div>
+
+    <!-- ================= SIDEBAR ================= -->
+    <div class="side-stack">
+      <div class="glass panel">
+        <h3>👤 پرتفوی من</h3>
+        <div class="user-select-row">
+          <select id="currentUserSelect" style="flex:1;"></select>
+        </div>
+        <div class="wallet-hero">
+          <span class="lbl">موجودی نقدی</span>
+          <span class="val" id="pfBalance">0 تومان</span>
+        </div>
+        <div class="wallet-hero" style="background:linear-gradient(135deg,rgba(255,184,77,.14),rgba(167,128,255,.10));">
+          <span class="lbl">ارزش دارایی سهام</span>
+          <span class="val" id="pfHoldingsValue">0 تومان</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;margin:10px 0;font-size:12.5px;">
+          <span style="color:var(--text-2);">سود / زیان کل</span>
+          <b id="pfTotalPnl">0 تومان</b>
+        </div>
+        <div class="divider"></div>
+        <div id="pfHoldingsList"></div>
+      </div>
+
+      <div class="glass panel">
+        <h3>🏆 رتبه‌بندی</h3>
+        <div class="tabbar" id="rankTabs">
+          <button class="active" data-rank="rich">ثروتمندترین</button>
+          <button data-rank="profit">بیشترین سود</button>
+          <button data-rank="loss">بیشترین ضرر</button>
+        </div>
+        <div id="rankList"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer>ساخته‌شده با ❤ — تمام داده‌ها فقط در همین مرورگر (LocalStorage) ذخیره می‌شود. بدون سرور، بدون اینترنت.</footer>
+</div>
+
+<!-- ================= STOCK DETAIL MODAL ================= -->
+<div class="overlay" id="stockModalOverlay">
+  <div class="glass modal modal-wide" id="stockModalBox">
+    <!-- filled dynamically -->
+  </div>
+</div>
+
+<!-- ================= ADMIN MODAL ================= -->
+<div class="overlay" id="adminOverlay">
+  <div class="glass modal modal-wide">
+    <div class="modal-head">
+      <h3>🛡 پنل مدیریت بازار</h3>
+      <div class="close-x" id="closeAdmin">✕</div>
+    </div>
+    <div class="tabbar" id="adminTabs">
+      <button class="active" data-tab="users">کاربران</button>
+      <button data-tab="stocks">سهام</button>
+      <button data-tab="price">قیمت و روند</button>
+      <button data-tab="news">اخبار</button>
+      <button data-tab="color">رنگ</button>
+      <button data-tab="danger">تنظیمات</button>
+    </div>
+
+    <!-- ===== TAB: کاربران ===== -->
+    <div class="tabpane active" data-pane="users">
+      <div class="field"><label>➕ افزودن کاربر جدید</label></div>
+      <div class="grid2">
+        <div class="field"><label>نام کاربر</label><input type="text" id="uAddName" placeholder="مثلاً: رضا نوری"></div>
+        <div class="field"><label>موجودی اولیه (تومان)</label><input type="number" id="uAddBalance" value="5000000" min="0"></div>
+      </div>
+      <button class="btn btn-primary btn-block" id="btnAddUser">➕ افزودن کاربر</button>
+      <div class="divider"></div>
+      <div class="field"><label>👥 کاربران فعلی (کلیک برای حذف)</label></div>
+      <div class="list-manage" id="userRemoveList"></div>
+      <div class="divider"></div>
+      <div class="field"><label>💰 تنظیم موجودی</label></div>
+      <div class="grid2">
+        <div class="field"><label>انتخاب کاربر</label><select id="mSelectUser"></select></div>
+        <div class="field"><label>موجودی جدید (تومان)</label><input type="number" id="mUserBalance" value="5000000" min="0"></div>
+      </div>
+      <button class="btn btn-primary btn-block" id="btnSetBalance">💰 تنظیم موجودی</button>
+    </div>
+
+    <!-- ===== TAB: سهام ===== -->
+    <div class="tabpane" data-pane="stocks">
+      <div class="field"><label>➕ افزودن سهم جدید</label></div>
+      <div class="grid2">
+        <div class="field"><label>نام کامل</label><input type="text" id="sAddName" placeholder="مثلاً: رضا نوری"></div>
+        <div class="field"><label>نماد (حروف کوتاه)</label><input type="text" id="sAddSymbol" placeholder="RZN" maxlength="6"></div>
+        <div class="field"><label>قیمت اولیه (تومان)</label><input type="number" id="sAddPrice" value="5000" min="1"></div>
+        <div class="field"><label>تعداد سهام</label><input type="number" id="sAddShares" value="1000" min="1"></div>
+      </div>
+      <div class="field"><label>روند اولیه</label>
+        <div style="display:flex;gap:8px;margin-top:4px;">
+          <label style="display:flex;align-items:center;gap:5px;font-size:13px;cursor:pointer;"><input type="radio" name="sAddTrend" value="up"> 🟢 صعودی</label>
+          <label style="display:flex;align-items:center;gap:5px;font-size:13px;cursor:pointer;"><input type="radio" name="sAddTrend" value="neutral" checked> ⬜ عادی</label>
+          <label style="display:flex;align-items:center;gap:5px;font-size:13px;cursor:pointer;"><input type="radio" name="sAddTrend" value="down"> 🔴 نزولی</label>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-block" id="btnAddStock">➕ افزودن سهم</button>
+      <div class="divider"></div>
+      <div class="field"><label>🗑 سهام فعلی (کلیک برای حذف)</label></div>
+      <div class="list-manage" id="memberRemoveList"></div>
+    </div>
+
+    <!-- ===== TAB: قیمت و روند ===== -->
+    <div class="tabpane" data-pane="price">
+      <div class="field"><label>انتخاب سهم</label><select id="pSelectStock"></select></div>
+
+      <div class="field" style="margin-top:10px;"><label>🔄 تغییر روند رفتاری سهم</label>
+        <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;">
+          <button class="btn btn-sm" id="btnTrendUp" style="flex:1;min-width:90px;">🟢 صعودی</button>
+          <button class="btn btn-sm" id="btnTrendNeutral" style="flex:1;min-width:90px;">⬜ عادی</button>
+          <button class="btn btn-sm" id="btnTrendDown" style="flex:1;min-width:90px;">🔴 نزولی</button>
+        </div>
+        <div id="currentTrendLabel" style="font-size:11px;color:var(--text-2);margin-top:6px;"></div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="grid2">
+        <div class="field"><label>تنظیم قیمت دقیق (تومان)</label><input type="number" id="pSetPrice" min="1" placeholder="خالی = بدون تغییر"></div>
+        <div class="field"><label>تعداد سهام</label><input type="number" id="pSetShares" min="1" placeholder="خالی = بدون تغییر"></div>
+      </div>
+      <button class="btn btn-primary btn-block" id="btnApplyPrice">💾 اعمال قیمت و تعداد</button>
+
+      <div class="divider"></div>
+      <label style="font-size:11.5px;color:var(--text-2);margin-bottom:6px;display:block;">⚡ تغییر درصدی سریع</label>
+      <div class="grid2">
+        <div class="field"><label>درصد (مثلاً ۵)</label><input type="number" id="pPercentVal" value="5" min="0" step="0.1"></div>
+        <div class="field" style="display:flex;align-items:flex-end;gap:8px;">
+          <button class="btn btn-primary" id="btnPercentUp" style="flex:1;">▲ افزایش</button>
+          <button class="btn btn-danger" id="btnPercentDown" style="flex:1;">▼ کاهش</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== TAB: اخبار ===== -->
+    <div class="tabpane" data-pane="news">
+      <div class="field"><label>انتخاب سهم مرتبط</label><select id="nSelectStock"></select></div>
+      <div class="field"><label>متن خبر</label><textarea id="nText" rows="3" placeholder="مثلاً: علی بهترین میم گروه را فرستاد."></textarea></div>
+      <button class="btn btn-primary btn-block" id="btnAddNews">📰 ثبت خبر</button>
+      <div class="hint">آخرین خبر روی کارت همان سهم و در فید اخبار نمایش داده می‌شود.</div>
+    </div>
+
+    <!-- ===== TAB: رنگ ===== -->
+    <div class="tabpane" data-pane="color">
+      <div class="field"><label>انتخاب سهم</label><select id="cSelectStock"></select></div>
+      <div class="field"><label>رنگ اختصاصی سهم</label>
+        <div class="color-swatches" id="colorSwatches"></div>
+      </div>
+      <button class="btn btn-primary btn-block" id="btnApplyColor">🎨 اعمال رنگ</button>
+    </div>
+
+    <!-- ===== TAB: تنظیمات ===== -->
+    <div class="tabpane" data-pane="danger">
+      <button class="btn btn-amber btn-block" id="btnSaveAll">💾 ذخیره کامل اطلاعات</button>
+      <div style="height:10px;"></div>
+      <button class="btn btn-ghost btn-block" id="btnResetMarket">♻ ریست بازار (داده اولیه)</button>
+      <div style="height:10px;"></div>
+      <button class="btn btn-danger btn-block" id="btnFullReset">🗑 پاک‌سازی کامل LocalStorage</button>
+      <div class="hint">رمز ادمین فقط در همین session فعال است و با رفرش صفحه باید دوباره وارد شود.</div>
+    </div>
+  </div>
+</div>
+
+<div id="toastBox"></div>
+
+<script>
+/* =====================================================================================
+   بورس گروه — Group Bourse Simulator
+   کاملاً Client-Side | بدون هیچ کتابخانه یا CDN خارجی | ذخیره‌سازی در LocalStorage
+   ===================================================================================== */
+(function(){
+"use strict";
+
+/* ---------------------------------------------------------------------------------
+   0. ثابت‌ها و کمک‌تابع‌های عمومی
+--------------------------------------------------------------------------------- */
+const STORAGE_KEY   = "groupBourseState_v1";
+const ADMIN_PASS    = "1234";          // رمز ورود ادمین — اینجا تغییر بده
+const HISTORY_MIN   = 100;
+const HISTORY_MAX   = 160;
+const TICK_MS       = 3000;
+const CLOCK_MS      = 1000;
+
+/* ---------------------------------------------------------------------------------
+   Firebase — اتصال به دیتابیس مشترک real-time
+   تمام تغییرات ادمین فوری برای همه کاربران اعمال می‌شود
+--------------------------------------------------------------------------------- */
+const FB_CONFIG = {
+  apiKey:            "AIzaSyDmH7MzDtO13SjNtrQ_sL_gbeDFTZSjjxI",
+  authDomain:        "bourse-oragh-bahadar.firebaseapp.com",
+  databaseURL:       "https://bourse-oragh-bahadar-default-rtdb.firebaseio.com",
+  projectId:         "bourse-oragh-bahadar",
+  storageBucket:     "bourse-oragh-bahadar.firebasestorage.app",
+  messagingSenderId: "833264655270",
+  appId:             "1:833264655270:web:1f59a615c2bc9ef1d00d67"
+};
+
+// راه‌اندازی Firebase
+firebase.initializeApp(FB_CONFIG);
+const db      = firebase.database();
+const DB_REF  = db.ref('bourse/state');   // مسیر اصلی دیتابیس
+
+// وضعیت اتصال
+let fbConnected = false;
+db.ref('.info/connected').on('value', snap => {
+  fbConnected = snap.val() === true;
+  const dot = document.getElementById('fbStatusDot');
+  const lbl = document.getElementById('fbStatusLbl');
+  if(dot){ dot.style.background = fbConnected ? 'var(--green)' : 'var(--red)'; }
+  if(lbl){ lbl.textContent = fbConnected ? 'آنلاین' : 'آفلاین'; }
+});
+const PALETTE = ["#12d69a","#4da8ff","#a780ff","#ffb84d","#ff4d5e","#2ee6ff","#ff8ac0","#8bd450","#f7d154","#6d8cff"];
+
+// آیا در این session رمز ادمین وارد شده؟ (در حافظه RAM می‌ماند، بعد از رفرش پاک می‌شود)
+let adminUnlocked = false;
+const SAMPLE_NAMES = [
+  {name:"اباالفضل شاکری",  symbol:"ABS",  trend:"neutral"},
+  {name:"امیر علی حسینی", symbol:"AMH",  trend:"neutral"},
+  {name:"علی یعقوبی",     symbol:"ALY",  trend:"neutral"},
+  {name:"همایون مومنی فر",symbol:"HMF",  trend:"neutral"}
+];
+// کاربران ثابت بازار — همان ۴ عضو گروه
+const USER_NAMES = [
+  {name:"اباالفضل شاکری",  balance:5000000},
+  {name:"امیر علی حسینی", balance:5000000},
+  {name:"علی یعقوبی",     balance:5000000},
+  {name:"همایون مومنی فر",balance:5000000}
+];
+
+const fa = (n)=> Number(n||0).toLocaleString('fa-IR');
+const money = (n)=> fa(Math.round(n)) + " تومان";
+const pct = (n)=> (n>=0?"+":"") + n.toFixed(2).replace('-','−') + "%";
+const uid = ()=> 'id' + Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-4);
+const nowTs = ()=> Date.now();
+const clamp = (v,min,max)=> Math.max(min,Math.min(max,v));
+const $  = (sel,root)=> (root||document).querySelector(sel);
+const $$ = (sel,root)=> Array.from((root||document).querySelectorAll(sel));
+
+function toast(msg,type){
+  const box = document.getElementById('toastBox');
+  const el = document.createElement('div');
+  el.className = 'toast ' + (type||'');
+  el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(()=>el.remove(), 2600);
+}
+
+/* ---------------------------------------------------------------------------------
+   1. مدیریت وضعیت (State) و ذخیره در LocalStorage
+--------------------------------------------------------------------------------- */
+let state = null;
+
+// trend: 'up' | 'down' | 'neutral' — جهت‌گیری کلی تاریخچه قیمت
+function genHistory(basePrice, trend){
+  const arr = [];
+  let p = basePrice;
+  // برای صعودی/نزولی تاریخچه از نقطه‌ای دورتر شروع می‌کنیم
+  let startMult = trend==='up' ? 0.70 : trend==='down' ? 1.30 : 1.0;
+  p = basePrice * startMult;
+  for(let i=0;i<HISTORY_MIN;i++){
+    const progress = i / (HISTORY_MIN-1); // 0 → 1
+    // جهت‌دار بودن: صعودی bias مثبت، نزولی bias منفی
+    const biasMult = trend==='up' ? 0.012 : trend==='down' ? -0.012 : 0;
+    const drift = (Math.random()-0.49) * (basePrice*0.018) + (basePrice*biasMult);
+    p = Math.max(10, p + drift);
+    arr.push(Math.round(p));
+  }
+  // آخرین نقطه دقیقاً قیمت پایه است تا با وضعیت فعلی هماهنگ باشد
+  arr[arr.length-1] = Math.round(basePrice);
+  return arr;
+}
+
+function createSampleState(){
+  const stocks = SAMPLE_NAMES.map((s,i)=>{
+    const price = Math.round(3000 + Math.random()*7000);
+    return {
+      id: uid(),
+      name: s.name,
+      symbol: s.symbol,
+      trend: s.trend || 'neutral',  // جهت‌گیری برای موتور شبیه‌سازی
+      price: price,
+      prevPrice: price,
+      changePercent: 0,
+      shares: Math.round(500 + Math.random()*4500),
+      color: PALETTE[i % PALETTE.length],
+      history: genHistory(price, s.trend),
+      volume: Math.round(50 + Math.random()*950),
+      lastChangeTs: nowTs(),
+      news: []
+    };
+  });
+
+  const users = USER_NAMES.map((u)=>({
+    id: uid(),
+    name: u.name,
+    isAdmin:false,
+    balance: u.balance,
+    holdings: {} // stockId -> {qty, avgPrice}
+  }));
+
+  const adminUser = {id:'admin', name:'ادمین (پول نامحدود)', isAdmin:true, balance: Infinity, holdings:{}};
+  users.unshift(adminUser);
+
+  const baseMarketCap = stocks.reduce((s,x)=> s + x.price*x.shares, 0) || 1;
+
+  return {
+    stocks,
+    users,
+    currentUserId: users[1] ? users[1].id : adminUser.id,
+    baseMarketCap,
+    baseIndex: 1000,
+    prevIndexValue: 1000,
+    globalNews: [],
+    createdAt: nowTs(),
+    updatedAt: nowTs()
+  };
+}
+
+/* ---------------------------------------------------------------------------------
+   ذخیره و بارگذاری — Firebase اول، LocalStorage به عنوان پشتیبان
+--------------------------------------------------------------------------------- */
+let fbListenerActive = false;
+
+function saveState(){
+  state.updatedAt = nowTs();
+  // ذخیره در LocalStorage (پشتیبان آفلاین)
+  const clone = JSON.parse(JSON.stringify(state, (k,v)=> v===Infinity ? "__INF__" : v));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(clone));
+  // ذخیره در Firebase (اگه آنلاین باشیم)
+  if(fbConnected){
+    DB_REF.set(clone).catch(e=> console.warn('Firebase write error:', e));
+  }
+}
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return createSampleState();
+    const parsed = JSON.parse(raw);
+    if(!parsed.stocks || !parsed.users) return createSampleState();
+    parsed.users.forEach(u=>{ if(u.balance==='__INF__'||u.balance===null) u.balance = u.isAdmin ? Infinity : 5000000; });
+    let admin = parsed.users.find(u=>u.isAdmin);
+    if(admin){ admin.balance = Infinity; }
+    return parsed;
+  }catch(e){
+    return createSampleState();
+  }
+}
+
+// گوش دادن به تغییرات Firebase — هر بار که ادمین چیزی تغییر بده، همه می‌بینند
+function startFirebaseListener(){
+  if(fbListenerActive) return;
+  fbListenerActive = true;
+  DB_REF.on('value', snap=>{
+    const data = snap.val();
+    if(!data || !data.stocks || !data.users) return;
+    // بازیابی Infinity برای ادمین
+    data.users.forEach(u=>{ if(u.balance==='__INF__'||u.balance===null) u.balance = u.isAdmin ? Infinity : 5000000; });
+    // فقط اگه داده جدیدتر از آنچه داریم باشد، آپدیت کن
+    if(!state || (data.updatedAt && state.updatedAt && data.updatedAt > state.updatedAt)){
+      const prevUserId = state ? state.currentUserId : null;
+      state = data;
+      // حفظ کاربر انتخاب‌شده در این مرورگر
+      if(prevUserId && state.users.find(u=>u.id===prevUserId)){
+        state.currentUserId = prevUserId;
+      }
+      // ذخیره local هم آپدیت بشه
+      const clone = JSON.parse(JSON.stringify(state, (k,v)=> v===Infinity ? "__INF__" : v));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(clone));
+      renderAll();
+    }
+  });
+}
+
+function afterMutate(){
+  saveState();
+  renderAll();
+}
+
+/* ---------------------------------------------------------------------------------
+   2. موتور شبیه‌سازی قیمت
+   فقط مرورگری که ادمین در آن لاگین کرده tick می‌زند تا تداخل نشود
+--------------------------------------------------------------------------------- */
+let flashMap = {};
+
+function simulateTick(){
+  // اگه ادمین در این مرورگر لاگین نکرده، tick نزن — Firebase تغییرات را می‌آره
+  if(!adminUnlocked) return;
+
+  state.stocks.forEach(st=>{
+    st.prevPrice = st.price;
+    let trend = st.trend || 'neutral';
+    let biasPct = trend==='up' ? +0.012 : trend==='down' ? -0.012 : 0;
+    const changeRatio = (Math.random()-0.5) * 0.04 + biasPct;
+    let newPrice = Math.max(5, Math.round(st.price * (1+changeRatio)));
+    if(newPrice === st.price){ newPrice += (trend==='up' ? 1 : trend==='down' ? -1 : (Math.random()>0.5?1:-1)); }
+    st.price = Math.max(5, newPrice);
+    st.changePercent = st.prevPrice ? ((st.price - st.prevPrice)/st.prevPrice*100) : 0;
+    st.volume = Math.max(1, Math.round(st.volume + (Math.random()-0.5)*40));
+    st.lastChangeTs = nowTs();
+    st.history.push(st.price);
+    if(st.history.length > HISTORY_MAX){ st.history.splice(0, st.history.length-HISTORY_MAX); }
+    flashMap[st.id] = st.price > st.prevPrice ? 'up' : (st.price < st.prevPrice ? 'down' : null);
+  });
+  state.prevIndexValue = getIndexValue._last || state.baseIndex;
+  // saveState هم به Firebase push می‌کنه — بقیه listener دارند و آپدیت می‌شن
+  saveState();
+  renderAll();
+}
+
+function getIndexValue(){
+  const cap = state.stocks.reduce((s,x)=> s + x.price*x.shares, 0);
+  const val = state.baseMarketCap>0 ? (1000 * cap/state.baseMarketCap) : 1000;
+  getIndexValue._last = val;
+  return val;
+}
+
+/* ---------------------------------------------------------------------------------
+   3. رسم نمودار خطی روی Canvas (بدون کتابخانه خارجی)
+--------------------------------------------------------------------------------- */
+function drawLineChart(canvas, history, color, opts){
+  opts = opts || {};
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth || opts.width || 260;
+  const h = canvas.clientHeight || opts.height || 64;
+  canvas.width = w*dpr; canvas.height = h*dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,w,h);
+  if(!history || history.length<2) return;
+
+  const min = Math.min(...history);
+  const max = Math.max(...history);
+  const range = (max-min) || 1;
+  const pad = 4;
+  const stepX = (w-pad*2) / (history.length-1);
+
+  const pts = history.map((v,i)=>{
+    const x = pad + i*stepX;
+    const y = h - pad - ((v-min)/range)*(h-pad*2);
+    return [x,y];
+  });
+
+  // gradient fill under line
+  const grad = ctx.createLinearGradient(0,0,0,h);
+  grad.addColorStop(0, color+"55");
+  grad.addColorStop(1, color+"00");
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], h);
+  pts.forEach(p=> ctx.lineTo(p[0],p[1]));
+  ctx.lineTo(pts[pts.length-1][0], h);
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // line
+  ctx.beginPath();
+  pts.forEach((p,i)=> i===0 ? ctx.moveTo(p[0],p[1]) : ctx.lineTo(p[0],p[1]));
+  ctx.strokeStyle = color;
+  ctx.lineWidth = opts.lineWidth || 2;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+
+  // last point dot
+  const last = pts[pts.length-1];
+  ctx.beginPath();
+  ctx.arc(last[0],last[1], 3, 0, Math.PI*2);
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+
+/* ---------------------------------------------------------------------------------
+   4. انیمیشن شمارش نرم اعداد
+--------------------------------------------------------------------------------- */
+const numCache = new WeakMap();
+function animateNumber(el, to, formatter, duration){
+  duration = duration || 500;
+  const from = numCache.get(el) ?? to;
+  numCache.set(el, to);
+  const start = performance.now();
+  function step(t){
+    const p = clamp((t-start)/duration, 0, 1);
+    const eased = 1 - Math.pow(1-p, 3);
+    const val = from + (to-from)*eased;
+    el.textContent = formatter(val);
+    if(p<1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+/* ---------------------------------------------------------------------------------
+   5. رندر داشبورد بالای صفحه
+--------------------------------------------------------------------------------- */
+function renderDashboard(){
+  const idxVal = getIndexValue();
+  const prevIdx = state.prevIndexValue || idxVal;
+  const idxChange = prevIdx ? ((idxVal-prevIdx)/prevIdx*100) : 0;
+
+  animateNumber($('#statIndex'), idxVal, v=>fa(v.toFixed(2)));
+  const chEl = $('#statIndexChange');
+  chEl.textContent = pct(idxChange);
+  chEl.style.color = idxChange>=0 ? 'var(--green)' : 'var(--red)';
+
+  $('#statStocksCount').textContent = fa(state.stocks.length);
+  $('#statUsersCount').textContent = fa(state.users.length);
+
+  const cap = state.stocks.reduce((s,x)=> s+x.price*x.shares,0);
+  animateNumber($('#statMarketCap'), cap, v=>fa(Math.round(v)));
+
+  const d = new Date();
+  $('#statLastUpdate').textContent = d.toLocaleTimeString('fa-IR');
+}
+
+function renderClock(){
+  const d = new Date();
+  $('#clockTime').textContent = d.toLocaleTimeString('fa-IR');
+  $('#clockDate').textContent = d.toLocaleDateString('fa-IR', {year:'numeric',month:'long',day:'numeric'});
+}
+
+/* ---------------------------------------------------------------------------------
+   6. تیکر بالای صفحه (نوار متحرک)
+--------------------------------------------------------------------------------- */
+function renderTicker(){
+  const track = $('#tickerTrack');
+  const items = state.stocks.map(st=>{
+    const up = st.changePercent>=0;
+    return `<span class="tick-item"><b>${st.symbol}</b> ${fa(st.price)} <span class="${up?'tick-up':'tick-down'}">${up?'▲':'▼'} ${pct(st.changePercent)}</span></span>`;
+  }).join('');
+  track.innerHTML = items + items; // تکرار برای اسکرول بی‌نهایت
+}
+
+/* ---------------------------------------------------------------------------------
+   7. فیلتر / جستجو / مرتب‌سازی مشترک
+--------------------------------------------------------------------------------- */
+let searchTerm = "";
+let filterMode = "all";
+let sortKey = null;
+let sortDir = 1;
+
+function getFilteredStocks(){
+  let list = state.stocks.slice();
+  if(searchTerm){
+    const t = searchTerm.toLowerCase();
+    list = list.filter(s=> s.name.toLowerCase().includes(t) || s.symbol.toLowerCase().includes(t));
+  }
+  if(filterMode==='up') list = list.filter(s=>s.changePercent>=0);
+  if(filterMode==='down') list = list.filter(s=>s.changePercent<0);
+  return list;
+}
+
+function getSortedForTable(list){
+  if(!sortKey) return list;
+  const arr = list.slice();
+  arr.sort((a,b)=>{
+    let va=a[sortKey], vb=b[sortKey];
+    if(typeof va==='string'){ va=va.toLowerCase(); vb=vb.toLowerCase(); }
+    if(va<vb) return -1*sortDir;
+    if(va>vb) return 1*sortDir;
+    return 0;
+  });
+  return arr;
+}
+
+/* ---------------------------------------------------------------------------------
+   8. رندر کارت‌های سهام
+--------------------------------------------------------------------------------- */
+function renderStocksGrid(){
+  const grid = $('#stocksGrid');
+  const list = getFilteredStocks();
+  if(list.length===0){
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">هیچ سهمی یافت نشد 🤷‍♂️</div>`;
+    return;
+  }
+  grid.innerHTML = list.map(st=>{
+    const up = st.changePercent>=0;
+    const lastNews = st.news && st.news.length ? st.news[st.news.length-1] : null;
+    return `
+    <div class="glass stock-card" data-id="${st.id}">
+      <div class="row1">
+        <div style="display:flex;gap:10px;align-items:center;">
+          <div class="sc-symbol-badge" style="background:${st.color};">${st.symbol.slice(0,4)}</div>
+          <div>
+            <p class="sc-name">${st.name}</p>
+            <span class="sc-symbol">${st.symbol}</span>
+          </div>
+        </div>
+        <span class="sc-change ${up?'chg-up':'chg-down'}"><span class="sc-arrow">${up?'▲':'▼'}</span>${pct(st.changePercent)}</span>
+      </div>
+      <div class="sc-price-row">
+        <span class="sc-price" data-price-id="${st.id}">${fa(st.price)}</span>
+        <span style="font-size:11px;color:var(--text-2);">تومان</span>
+      </div>
+      <canvas class="sc-chart" data-chart-id="${st.id}"></canvas>
+      <div class="sc-foot">
+        <span>سهام: ${fa(st.shares)}</span>
+        <span>ارزش بازار: ${fa(st.price*st.shares)}</span>
+      </div>
+      ${lastNews ? `<div class="sc-news-badge">📰 ${lastNews.text}</div>` : ``}
+      <div class="sc-actions">
+        <button class="btn btn-primary btn-sm" style="flex:1;" data-action="open" data-id="${st.id}">جزئیات و معامله</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  // رسم نمودارها بعد از قرارگیری در DOM
+  list.forEach(st=>{
+    const c = grid.querySelector(`canvas[data-chart-id="${st.id}"]`);
+    if(c) drawLineChart(c, st.history, st.color);
+  });
+
+  // انیمیشن فلش برای کارت‌هایی که تغییر کردند
+  list.forEach(st=>{
+    const flag = flashMap[st.id];
+    if(flag){
+      const card = grid.querySelector(`.stock-card[data-id="${st.id}"]`);
+      if(card){ card.classList.remove('flash-up','flash-down'); void card.offsetWidth; card.classList.add(flag==='up'?'flash-up':'flash-down'); }
+    }
+  });
+
+  // باز کردن مودال جزئیات
+  $$('.stock-card', grid).forEach(card=>{
+    card.addEventListener('click', (e)=>{
+      openStockModal(card.getAttribute('data-id'));
+    });
+  });
+}
+
+/* ---------------------------------------------------------------------------------
+   9. رندر جدول بازار
+--------------------------------------------------------------------------------- */
+function renderTable(){
+  const body = $('#marketTableBody');
+  const list = getSortedForTable(getFilteredStocks());
+  if(list.length===0){
+    body.innerHTML = `<tr><td colspan="7" class="empty-state">داده‌ای برای نمایش نیست</td></tr>`;
+    return;
+  }
+  body.innerHTML = list.map(st=>{
+    const up = st.changePercent>=0;
+    const d = new Date(st.lastChangeTs);
+    return `<tr data-id="${st.id}">
+      <td><b>${st.symbol}</b></td>
+      <td><div class="td-name"><span class="mini-dot" style="background:${st.color};"></span>${st.name}</div></td>
+      <td>${fa(st.price)}</td>
+      <td style="color:${up?'var(--green)':'var(--red)'};font-weight:800;">${pct(st.changePercent)}</td>
+      <td style="color:var(--text-2);">${d.toLocaleTimeString('fa-IR')}</td>
+      <td>${fa(st.volume)}</td>
+      <td>${fa(st.price*st.shares)}</td>
+    </tr>`;
+  }).join('');
+
+  $$('tr[data-id]', body).forEach(tr=>{
+    tr.addEventListener('click', ()=> openStockModal(tr.getAttribute('data-id')));
+    tr.style.cursor='pointer';
+  });
+}
+
+function bindTableSort(){
+  $$('thead th[data-key]').forEach(th=>{
+    th.addEventListener('click', ()=>{
+      const key = th.getAttribute('data-key');
+      if(sortKey===key){ sortDir *= -1; } else { sortKey = key; sortDir = 1; }
+      $$('thead th[data-key] .arrow').forEach(a=>a.textContent='');
+      th.querySelector('.arrow').textContent = sortDir===1 ? '▲' : '▼';
+      renderTable();
+    });
+  });
+}
+
+/* ---------------------------------------------------------------------------------
+   10. پرتفوی کاربر جاری
+--------------------------------------------------------------------------------- */
+function getCurrentUser(){
+  return state.users.find(u=>u.id===state.currentUserId) || state.users[0];
+}
+
+function holdingsValue(user){
+  let val=0;
+  Object.keys(user.holdings||{}).forEach(sid=>{
+    const h = user.holdings[sid];
+    const st = state.stocks.find(s=>s.id===sid);
+    if(st && h.qty>0) val += st.price*h.qty;
+  });
+  return val;
+}
+
+function holdingsCost(user){
+  let val=0;
+  Object.keys(user.holdings||{}).forEach(sid=>{
+    const h = user.holdings[sid];
+    if(h.qty>0) val += h.avgPrice*h.qty;
+  });
+  return val;
+}
+
+function renderUserSelect(){
+  const sel = $('#currentUserSelect');
+  // فقط کاربران عادی (غیر ادمین) در لیست نشان داده می‌شوند
+  const visibleUsers = state.users.filter(u=>!u.isAdmin);
+  sel.innerHTML = visibleUsers.map(u=> `<option value="${u.id}" ${u.id===state.currentUserId?'selected':''}>${u.name}</option>`).join('');
+  // اگر currentUser ادمین بود، اولین عادی را انتخاب کن
+  if(!visibleUsers.find(u=>u.id===state.currentUserId) && visibleUsers.length>0){
+    state.currentUserId = visibleUsers[0].id;
+    sel.value = visibleUsers[0].id;
+  }
+}
+
+function renderPortfolio(){
+  const user = getCurrentUser();
+  if(!user) return;
+  const balDisp = user.isAdmin ? "∞ نامحدود" : money(user.balance);
+  $('#pfBalance').textContent = balDisp;
+  const hv = holdingsValue(user);
+  $('#pfHoldingsValue').textContent = money(hv);
+  const cost = holdingsCost(user);
+  const pnl = hv - cost;
+  const pnlEl = $('#pfTotalPnl');
+  pnlEl.textContent = (pnl>=0?'+':'') + money(pnl);
+  pnlEl.className = pnl>=0 ? 'pnl-pos' : 'pnl-neg';
+
+  const list = $('#pfHoldingsList');
+  const keys = Object.keys(user.holdings||{}).filter(k=>user.holdings[k].qty>0);
+  if(keys.length===0){
+    list.innerHTML = `<div class="empty-state">هنوز سهمی نخریده‌اید</div>`;
+    return;
+  }
+  list.innerHTML = keys.map(sid=>{
+    const h = user.holdings[sid];
+    const st = state.stocks.find(s=>s.id===sid);
+    if(!st) return '';
+    const curVal = st.price*h.qty;
+    const cst = h.avgPrice*h.qty;
+    const p = curVal-cst;
+    return `<div class="holding-row">
+      <span>${st.symbol} × ${fa(h.qty)}</span>
+      <span style="text-align:left;">
+        <b>${fa(curVal)}</b><br>
+        <span class="${p>=0?'pnl-pos':'pnl-neg'}" style="font-size:11px;">${p>=0?'+':''}${fa(Math.round(p))}</span>
+      </span>
+    </div>`;
+  }).join('');
+}
+
+/* ---------------------------------------------------------------------------------
+   11. رتبه‌بندی
+--------------------------------------------------------------------------------- */
+let currentRankMode = 'rich';
+function computeUserMetrics(u){
+  const hv = holdingsValue(u);
+  const cost = holdingsCost(u);
+  const wealth = (u.isAdmin?0:u.balance) + hv;
+  const pnl = hv - cost;
+  return {wealth, pnl};
+}
+
+function renderRankings(){
+  const list = $('#rankList');
+  let arr = state.users.filter(u=>!u.isAdmin).map(u=>{
+    const m = computeUserMetrics(u);
+    return {name:u.name, wealth:m.wealth, pnl:m.pnl};
+  });
+  let sorted;
+  if(currentRankMode==='rich') sorted = arr.sort((a,b)=>b.wealth-a.wealth);
+  else if(currentRankMode==='profit') sorted = arr.sort((a,b)=>b.pnl-a.pnl);
+  else sorted = arr.sort((a,b)=>a.pnl-b.pnl);
+
+  if(sorted.length===0){ list.innerHTML = `<div class="empty-state">کاربری وجود ندارد</div>`; return; }
+
+  list.innerHTML = sorted.slice(0,8).map((u,i)=>{
+    const showVal = currentRankMode==='rich' ? money(u.wealth) : ((u.pnl>=0?'+':'')+money(u.pnl));
+    const color = currentRankMode==='loss' ? 'pnl-neg' : (currentRankMode==='profit' ? 'pnl-pos' : '');
+    return `<div class="rank-row">
+      <div class="rank-num ${i===0?'top1':''}">${i+1}</div>
+      <div class="rank-name">${u.name}</div>
+      <div class="rank-val ${color}">${showVal}</div>
+    </div>`;
+  }).join('');
+}
+
+/* ---------------------------------------------------------------------------------
+   12. اخبار
+--------------------------------------------------------------------------------- */
+function renderNewsFeed(){
+  const list = $('#newsFeedList');
+  const all = [];
+  state.stocks.forEach(st=>{
+    (st.news||[]).forEach(n=> all.push({...n, symbol:st.symbol, name:st.name}));
+  });
+  all.sort((a,b)=> b.ts-a.ts);
+  if(all.length===0){ list.innerHTML = `<div class="empty-state">هنوز خبری ثبت نشده است</div>`; return; }
+  list.innerHTML = all.slice(0,20).map(n=>{
+    const d = new Date(n.ts);
+    return `<div class="news-item">
+      <div class="meta"><span class="tag">${n.symbol}</span><span>${d.toLocaleString('fa-IR')}</span></div>
+      <div class="body">${n.text}</div>
+    </div>`;
+  }).join('');
+}
+
+/* ---------------------------------------------------------------------------------
+   13. مودال جزئیات سهم + خرید/فروش
+--------------------------------------------------------------------------------- */
+let activeStockId = null;
+let buySellMode = 'buy';
+
+function openStockModal(id){
+  activeStockId = id;
+  buySellMode = 'buy';
+  renderStockModal();
+  $('#stockModalOverlay').classList.add('show');
+}
+function closeStockModal(){
+  $('#stockModalOverlay').classList.remove('show');
+  activeStockId = null;
+}
+
+function renderStockModal(){
+  const st = state.stocks.find(s=>s.id===activeStockId);
+  const box = $('#stockModalBox');
+  if(!st){ box.innerHTML=''; return; }
+  const user = getCurrentUser();
+  const holding = (user.holdings && user.holdings[st.id]) || {qty:0, avgPrice:0};
+  const up = st.changePercent>=0;
+  const curVal = holding.qty*st.price;
+  const cost = holding.qty*holding.avgPrice;
+  const pnl = curVal-cost;
+
+  box.innerHTML = `
+    <div class="modal-head">
+      <h3><span class="sc-symbol-badge" style="background:${st.color};width:34px;height:34px;font-size:11px;">${st.symbol.slice(0,4)}</span> ${st.name} <span style="color:var(--text-2);font-weight:400;font-size:12px;">(${st.symbol})</span></h3>
+      <div class="close-x" id="closeStockModal">✕</div>
+    </div>
+
+    <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:6px;flex-wrap:wrap;">
+      <span style="font-size:28px;font-weight:900;">${fa(st.price)} <span style="font-size:12px;color:var(--text-2);font-weight:400;">تومان</span></span>
+      <span class="sc-change ${up?'chg-up':'chg-down'}">${up?'▲':'▼'} ${pct(st.changePercent)}</span>
+    </div>
+    <canvas id="modalChart" style="width:100%;height:180px;display:block;border-radius:14px;margin:14px 0;"></canvas>
+
+    <div class="grid2" style="margin-bottom:14px;">
+      <div class="stat-card glass" style="padding:12px;">
+        <div class="lbl">تعداد سهام کل</div><div class="val" style="font-size:15px;">${fa(st.shares)}</div>
+      </div>
+      <div class="stat-card glass" style="padding:12px;">
+        <div class="lbl">ارزش بازار</div><div class="val" style="font-size:15px;">${fa(st.price*st.shares)}</div>
+      </div>
+      <div class="stat-card glass" style="padding:12px;">
+        <div class="lbl">دارایی شما</div><div class="val" style="font-size:15px;">${fa(holding.qty)} سهم</div>
+      </div>
+      <div class="stat-card glass" style="padding:12px;">
+        <div class="lbl">میانگین خرید شما</div><div class="val" style="font-size:15px;">${holding.qty>0?fa(Math.round(holding.avgPrice)):'—'}</div>
+      </div>
+    </div>
+
+    ${holding.qty>0 ? `<div class="hint" style="margin-bottom:14px;">ارزش لحظه‌ای دارایی شما: <b>${fa(curVal)}</b> تومان — سود/زیان: <b class="${pnl>=0?'pnl-pos':'pnl-neg'}">${pnl>=0?'+':''}${fa(Math.round(pnl))}</b> تومان</div>` : ``}
+
+    <div class="tabbar">
+      <button id="tabBuy" class="${buySellMode==='buy'?'active':''}">🟢 خرید</button>
+      <button id="tabSell" class="${buySellMode==='sell'?'active':''}">🔴 فروش</button>
+    </div>
+
+    <div class="field">
+      <label>تعداد سهم</label>
+      <input type="number" id="tradeQty" min="1" value="1">
+    </div>
+    <div class="hint" id="tradeSummary" style="margin-bottom:12px;"></div>
+    <button class="btn ${buySellMode==='buy'?'btn-primary':'btn-danger'} btn-block" id="btnDoTrade">
+      ${buySellMode==='buy'?'✅ ثبت خرید':'✅ ثبت فروش'}
+    </button>
+
+    ${(st.news&&st.news.length) ? `
+      <div class="divider"></div>
+      <h3 style="font-size:13px;">📰 اخبار مرتبط با ${st.symbol}</h3>
+      ${st.news.slice().reverse().slice(0,5).map(n=>`<div class="news-item"><div class="meta"><span>${new Date(n.ts).toLocaleString('fa-IR')}</span></div><div class="body">${n.text}</div></div>`).join('')}
+    ` : ``}
+  `;
+
+  drawLineChart($('#modalChart'), st.history, st.color, {lineWidth:2.4});
+
+  $('#closeStockModal').addEventListener('click', closeStockModal);
+  $('#tabBuy').addEventListener('click', ()=>{ buySellMode='buy'; renderStockModal(); });
+  $('#tabSell').addEventListener('click', ()=>{ buySellMode='sell'; renderStockModal(); });
+
+  const qtyInput = $('#tradeQty');
+  function updateSummary(){
+    const qty = Math.max(0, parseInt(qtyInput.value||'0',10));
+    const total = qty*st.price;
+    const u = getCurrentUser();
+    let extra = '';
+    if(buySellMode==='buy'){
+      extra = u.isAdmin ? '(موجودی نامحدود)' : `موجودی فعلی: ${fa(u.balance)} تومان`;
+    }else{
+      const h = (u.holdings && u.holdings[st.id]) || {qty:0};
+      extra = `موجودی سهم شما: ${fa(h.qty)}`;
+    }
+    $('#tradeSummary').textContent = `مبلغ کل: ${fa(total)} تومان — ${extra}`;
+  }
+  qtyInput.addEventListener('input', updateSummary);
+  updateSummary();
+
+  $('#btnDoTrade').addEventListener('click', ()=>{
+    const qty = Math.max(0, parseInt(qtyInput.value||'0',10));
+    if(qty<=0){ toast('تعداد سهم را درست وارد کنید','err'); return; }
+    if(buySellMode==='buy') doBuy(st.id, qty); else doSell(st.id, qty);
+  });
+}
+
+function doBuy(stockId, qty){
+  const st = state.stocks.find(s=>s.id===stockId);
+  const user = getCurrentUser();
+  const total = qty*st.price;
+  if(!user.isAdmin && user.balance < total){ toast('موجودی کافی نیست ❌','err'); return; }
+  if(!user.holdings) user.holdings={};
+  if(!user.holdings[stockId]) user.holdings[stockId]={qty:0, avgPrice:0};
+  const h = user.holdings[stockId];
+  const newQty = h.qty+qty;
+  h.avgPrice = newQty>0 ? ((h.avgPrice*h.qty)+(st.price*qty))/newQty : st.price;
+  h.qty = newQty;
+  if(!user.isAdmin) user.balance -= total;
+  toast(`خرید ${fa(qty)} سهم ${st.symbol} انجام شد ✅`,'ok');
+  afterMutate();
+  if($('#stockModalOverlay').classList.contains('show')) renderStockModal();
+}
+
+function doSell(stockId, qty){
+  const st = state.stocks.find(s=>s.id===stockId);
+  const user = getCurrentUser();
+  if(!user.holdings || !user.holdings[stockId] || user.holdings[stockId].qty < qty){
+    toast('تعداد سهم کافی برای فروش ندارید ❌','err'); return;
+  }
+  const h = user.holdings[stockId];
+  h.qty -= qty;
+  const total = qty*st.price;
+  if(!user.isAdmin) user.balance += total;
+  if(h.qty===0) h.avgPrice=0;
+  toast(`فروش ${fa(qty)} سهم ${st.symbol} انجام شد ✅`,'ok');
+  afterMutate();
+  if($('#stockModalOverlay').classList.contains('show')) renderStockModal();
+}
+
+
+/* ---------------------------------------------------------------------------------
+   14. پنل ادمین
+--------------------------------------------------------------------------------- */
+
+// پر کردن select سهام در تب‌های مختلف
+function fillStockSelects(){
+  const options = state.stocks.length
+    ? state.stocks.map(s=>`<option value="${s.id}">${s.name} (${s.symbol})</option>`).join('')
+    : '<option value="">— سهمی وجود ندارد —</option>';
+  ['#pSelectStock','#nSelectStock','#cSelectStock'].forEach(sel=>{
+    const el = $(sel); if(!el) return;
+    const prev = el.value;
+    el.innerHTML = options;
+    if(prev && state.stocks.some(s=>s.id===prev)) el.value = prev;
+  });
+  updateTrendLabel();
+}
+
+// پر کردن select کاربران
+function fillAdminUserSelect(){
+  const sel = $('#mSelectUser'); if(!sel) return;
+  const users = state.users.filter(u=>!u.isAdmin);
+  sel.innerHTML = users.length
+    ? users.map(u=>`<option value="${u.id}">${u.name}</option>`).join('')
+    : '<option value="">— کاربری وجود ندارد —</option>';
+}
+
+// نمایش روند فعلی سهم انتخاب‌شده
+function updateTrendLabel(){
+  const lbl = $('#currentTrendLabel'); if(!lbl) return;
+  const id = $('#pSelectStock') ? $('#pSelectStock').value : '';
+  const st = state.stocks.find(s=>s.id===id);
+  if(!st){ lbl.textContent=''; return; }
+  const map = {up:'🟢 صعودی', neutral:'⬜ عادی / تطبیقی', down:'🔴 نزولی'};
+  lbl.textContent = `روند فعلی ${st.name}: ${map[st.trend||'neutral']}`;
+}
+
+// لیست سهام برای حذف
+function renderMemberRemoveList(){
+  const box = $('#memberRemoveList'); if(!box) return;
+  if(!state.stocks.length){ box.innerHTML=`<div class="empty-state">سهمی وجود ندارد</div>`; return; }
+  box.innerHTML = state.stocks.map(s=>{
+    const trendIcon = s.trend==='up'?'🟢':s.trend==='down'?'🔴':'⬜';
+    return `<div class="list-manage-row">
+      <span><span class="mini-dot" style="background:${s.color};display:inline-block;margin-left:6px;"></span>${trendIcon} ${s.name} <span style="color:var(--text-2)">(${s.symbol})</span></span>
+      <button class="btn btn-danger btn-sm" data-rs="${s.id}">حذف</button>
+    </div>`;
+  }).join('');
+  $$('button[data-rs]',box).forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      const id=btn.getAttribute('data-rs');
+      if(!confirm('سهم حذف شود؟')) return;
+      state.stocks=state.stocks.filter(s=>s.id!==id);
+      state.users.forEach(u=>{ if(u.holdings&&u.holdings[id]) delete u.holdings[id]; });
+      toast('سهم حذف شد 🗑','ok');
+      afterMutate(); fillStockSelects(); renderMemberRemoveList();
+    });
+  });
+}
+
+// لیست کاربران برای حذف
+function renderUserRemoveList(){
+  const box = $('#userRemoveList'); if(!box) return;
+  const users = state.users.filter(u=>!u.isAdmin);
+  if(!users.length){ box.innerHTML=`<div class="empty-state">کاربری وجود ندارد</div>`; return; }
+  box.innerHTML = users.map(u=>`
+    <div class="list-manage-row">
+      <span>👤 ${u.name} — موجودی: ${fa(u.balance)} تومان</span>
+      <button class="btn btn-danger btn-sm" data-ru="${u.id}">حذف</button>
+    </div>`).join('');
+  $$('button[data-ru]',box).forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      const id=btn.getAttribute('data-ru');
+      if(!confirm('این کاربر حذف شود؟')) return;
+      state.users=state.users.filter(u=>u.id!==id);
+      if(state.currentUserId===id){
+        const first=state.users.find(u=>!u.isAdmin);
+        state.currentUserId = first ? first.id : 'admin';
+      }
+      toast('کاربر حذف شد 🗑','ok');
+      afterMutate(); fillAdminUserSelect(); renderUserRemoveList(); renderUserSelect();
+    });
+  });
+}
+
+function renderColorSwatches(){
+  const box=$('#colorSwatches'); if(!box) return;
+  box.innerHTML=PALETTE.map(c=>`<div class="swatch" data-color="${c}" style="background:${c};"></div>`).join('');
+  $$('.swatch',box).forEach(sw=>{
+    sw.addEventListener('click',()=>{ $$('.swatch',box).forEach(s=>s.classList.remove('sel')); sw.classList.add('sel'); });
+  });
+}
+
+function openAdmin(){
+  if(!adminUnlocked){
+    const pass=prompt('🔐 رمز ادمین را وارد کنید:');
+    if(pass===null) return;
+    if(pass!==ADMIN_PASS){ toast('رمز اشتباه است ❌','err'); return; }
+    adminUnlocked=true;
+    toast('ورود ادمین موفق بود ✅','ok');
+  }
+  $('#adminOverlay').classList.add('show');
+  fillStockSelects(); fillAdminUserSelect(); renderMemberRemoveList(); renderUserRemoveList();
+}
+function closeAdmin(){ $('#adminOverlay').classList.remove('show'); }
+
+function bindAdminEvents(){
+  $('#btnAdmin').addEventListener('click', openAdmin);
+  $('#closeAdmin').addEventListener('click', closeAdmin);
+
+  // تب‌ها
+  $$('#adminTabs button').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      $$('#adminTabs button').forEach(b=>b.classList.remove('active')); btn.classList.add('active');
+      const tab=btn.getAttribute('data-tab');
+      $$('.tabpane').forEach(p=>p.classList.remove('active'));
+      $(`.tabpane[data-pane="${tab}"]`).classList.add('active');
+      if(tab==='price') updateTrendLabel();
+    });
+  });
+
+  // --- TAB کاربران ---
+
+  // افزودن کاربر
+  $('#btnAddUser').addEventListener('click',()=>{
+    const name=$('#uAddName').value.trim();
+    const bal=Math.max(0,parseInt($('#uAddBalance').value||'0',10));
+    if(!name){ toast('نام کاربر را وارد کنید','err'); return; }
+    state.users.push({id:uid(),name,isAdmin:false,balance:bal,holdings:{}});
+    $('#uAddName').value=''; $('#uAddBalance').value=5000000;
+    toast(`کاربر ${name} اضافه شد ✅`,'ok');
+    afterMutate(); fillAdminUserSelect(); renderUserRemoveList(); renderUserSelect();
+  });
+
+  // تنظیم موجودی
+  $('#btnSetBalance').addEventListener('click',()=>{
+    const uid=$('#mSelectUser').value;
+    const user=state.users.find(u=>u.id===uid);
+    const bal=Math.max(0,parseInt($('#mUserBalance').value||'0',10));
+    if(!user){ toast('کاربری انتخاب نشده','err'); return; }
+    user.balance=bal;
+    toast(`موجودی ${user.name} → ${fa(bal)} تومان ✅`,'ok');
+    afterMutate(); renderUserRemoveList();
+  });
+
+  // --- TAB سهام ---
+
+  // افزودن سهم جدید
+  $('#btnAddStock').addEventListener('click',()=>{
+    const name=$('#sAddName').value.trim();
+    const symbol=$('#sAddSymbol').value.trim().toUpperCase();
+    const price=Math.max(1,parseInt($('#sAddPrice').value||'1',10));
+    const shares=Math.max(1,parseInt($('#sAddShares').value||'1',10));
+    const trendEl=document.querySelector('input[name="sAddTrend"]:checked');
+    const trend=trendEl?trendEl.value:'neutral';
+    if(!name||!symbol){ toast('نام و نماد الزامی است','err'); return; }
+    state.stocks.push({
+      id:uid(),name,symbol,trend,price,prevPrice:price,changePercent:0,
+      shares,color:PALETTE[state.stocks.length%PALETTE.length],
+      history:genHistory(price,trend),volume:Math.round(100+Math.random()*500),
+      lastChangeTs:nowTs(),news:[]
+    });
+    $('#sAddName').value=''; $('#sAddSymbol').value=''; $('#sAddPrice').value=5000; $('#sAddShares').value=1000;
+    toast(`سهم ${name} (${symbol}) اضافه شد ✅`,'ok');
+    afterMutate(); fillStockSelects(); renderMemberRemoveList();
+  });
+
+  // --- TAB قیمت و روند ---
+
+  // تغییر روند با دکمه
+  function setTrend(trend){
+    const id=$('#pSelectStock').value;
+    const st=state.stocks.find(s=>s.id===id);
+    if(!st){ toast('سهمی انتخاب نشده','err'); return; }
+    st.trend=trend;
+    const map={up:'🟢 صعودی',neutral:'⬜ عادی',down:'🔴 نزولی'};
+    toast(`روند ${st.name} → ${map[trend]} ✅`,'ok');
+    updateTrendLabel();
+    afterMutate(); renderMemberRemoveList();
+  }
+  $('#btnTrendUp').addEventListener('click',()=>setTrend('up'));
+  $('#btnTrendNeutral').addEventListener('click',()=>setTrend('neutral'));
+  $('#btnTrendDown').addEventListener('click',()=>setTrend('down'));
+  $('#pSelectStock').addEventListener('change', updateTrendLabel);
+
+  // اعمال قیمت و تعداد
+  $('#btnApplyPrice').addEventListener('click',()=>{
+    const id=$('#pSelectStock').value;
+    const st=state.stocks.find(s=>s.id===id);
+    if(!st){ toast('سهمی انتخاب نشده','err'); return; }
+    const pVal=$('#pSetPrice').value;
+    const sVal=$('#pSetShares').value;
+    if(pVal!==''){
+      st.prevPrice=st.price;
+      st.price=Math.max(1,parseInt(pVal,10));
+      st.changePercent=st.prevPrice?((st.price-st.prevPrice)/st.prevPrice*100):0;
+      st.history.push(st.price); st.lastChangeTs=nowTs();
+    }
+    if(sVal!==''){ st.shares=Math.max(1,parseInt(sVal,10)); }
+    toast('تغییرات اعمال شد ✅','ok');
+    afterMutate();
+  });
+
+  // تغییر درصدی
+  function applyPercent(sign){
+    const id=$('#pSelectStock').value;
+    const st=state.stocks.find(s=>s.id===id);
+    if(!st){ toast('سهمی انتخاب نشده','err'); return; }
+    const p=Math.abs(parseFloat($('#pPercentVal').value||'0'));
+    st.prevPrice=st.price;
+    st.price=Math.max(1,Math.round(st.price*(1+sign*p/100)));
+    st.changePercent=st.prevPrice?((st.price-st.prevPrice)/st.prevPrice*100):0;
+    st.history.push(st.price); st.lastChangeTs=nowTs();
+    flashMap[st.id]=sign>0?'up':'down';
+    toast(`${st.symbol} ${sign>0?'▲ افزایش':'▼ کاهش'} ${p}٪ ✅`,'ok');
+    afterMutate();
+  }
+  $('#btnPercentUp').addEventListener('click',()=>applyPercent(1));
+  $('#btnPercentDown').addEventListener('click',()=>applyPercent(-1));
+
+  // --- TAB اخبار ---
+  $('#btnAddNews').addEventListener('click',()=>{
+    const id=$('#nSelectStock').value;
+    const st=state.stocks.find(s=>s.id===id);
+    const text=$('#nText').value.trim();
+    if(!st||!text){ toast('سهم و متن خبر الزامی است','err'); return; }
+    st.news=st.news||[];
+    st.news.push({ts:nowTs(),text});
+    $('#nText').value='';
+    toast('خبر ثبت شد 📰','ok');
+    afterMutate();
+  });
+
+  // --- TAB رنگ ---
+  renderColorSwatches();
+  $('#btnApplyColor').addEventListener('click',()=>{
+    const id=$('#cSelectStock').value;
+    const st=state.stocks.find(s=>s.id===id);
+    const sel=$('.swatch.sel');
+    if(!st||!sel){ toast('سهم و رنگ را انتخاب کنید','err'); return; }
+    st.color=sel.getAttribute('data-color');
+    toast('رنگ تغییر کرد 🎨','ok');
+    afterMutate();
+  });
+
+  // --- TAB تنظیمات ---
+  $('#btnSaveAll').addEventListener('click',()=>{ saveState(); toast('ذخیره شد 💾','ok'); });
+
+  $('#btnResetMarket').addEventListener('click',()=>{
+    if(!confirm('بازار ریست شود؟ تمام داده‌ها از بین می‌رود.')) return;
+    state=createSampleState();
+    afterMutate(); fillStockSelects(); fillAdminUserSelect(); renderMemberRemoveList(); renderUserRemoveList(); renderUserSelect();
+    toast('بازار ریست شد ♻','ok');
+  });
+
+  $('#btnFullReset').addEventListener('click',()=>{
+    if(!confirm('پاک‌سازی کامل LocalStorage؟')) return;
+    localStorage.removeItem(STORAGE_KEY);
+    state=createSampleState();
+    afterMutate(); fillStockSelects(); fillAdminUserSelect(); renderMemberRemoveList(); renderUserRemoveList(); renderUserSelect();
+    toast('پاک‌سازی کامل انجام شد 🗑','ok');
+  });
+}
+
+/* ---------------------------------------------------------------------------------
+   15. Import / Export JSON
+--------------------------------------------------------------------------------- */
+function exportJSON(){
+  const clone = JSON.parse(JSON.stringify(state, (k,v)=> v===Infinity ? "__INF__" : v));
+  const blob = new Blob([JSON.stringify(clone,null,2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'group-bourse-data.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+  toast('فایل خروجی دانلود شد ⇩','ok');
+}
+
+function importJSON(file){
+  const reader = new FileReader();
+  reader.onload = (e)=>{
+    try{
+      const data = JSON.parse(e.target.result);
+      if(!data.stocks || !data.users) throw new Error('ساختار فایل نامعتبر است');
+      data.users.forEach(u=>{ if(u.balance==='__INF__') u.balance = Infinity; });
+      state = data;
+      afterMutate(); fillStockSelects(); renderMemberRemoveList(); renderUserSelect();
+      toast('اطلاعات با موفقیت وارد شد ⇧','ok');
+    }catch(err){
+      toast('فایل نامعتبر است ❌','err');
+    }
+  };
+  reader.readAsText(file);
+}
+
+/* ---------------------------------------------------------------------------------
+   16. اتصال رویدادهای عمومی
+--------------------------------------------------------------------------------- */
+function bindGlobalEvents(){
+  $('#btnExport').addEventListener('click', ()=>{
+    if(!adminUnlocked){ toast('فقط ادمین می‌تواند خروجی بگیرد ❌','err'); return; }
+    exportJSON();
+  });
+  $('#btnImportTrigger').addEventListener('click', ()=>{
+    if(!adminUnlocked){ toast('فقط ادمین می‌تواند ورودی وارد کند ❌','err'); return; }
+    $('#fileImport').click();
+  });
+  $('#fileImport').addEventListener('change', (e)=>{
+    if(e.target.files[0]) importJSON(e.target.files[0]);
+    e.target.value='';
+  });
+
+  $('#searchBox').addEventListener('input', (e)=>{ searchTerm = e.target.value; renderStocksGrid(); renderTable(); });
+  $('#filterSelect').addEventListener('change', (e)=>{ filterMode = e.target.value; renderStocksGrid(); renderTable(); });
+
+  $('#currentUserSelect').addEventListener('change', (e)=>{
+    state.currentUserId = e.target.value;
+    afterMutate();
+  });
+
+  $$('#rankTabs button').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      $$('#rankTabs button').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      currentRankMode = btn.getAttribute('data-rank');
+      renderRankings();
+    });
+  });
+
+  // بستن مودال با کلیک روی بک‌گراند
+  $('#stockModalOverlay').addEventListener('click', (e)=>{ if(e.target===e.currentTarget) closeStockModal(); });
+  $('#adminOverlay').addEventListener('click', (e)=>{ if(e.target===e.currentTarget) closeAdmin(); });
+  document.addEventListener('keydown', (e)=>{
+    if(e.key==='Escape'){ closeStockModal(); closeAdmin(); }
+  });
+
+  bindTableSort();
+  bindAdminEvents();
+}
+
+/* ---------------------------------------------------------------------------------
+   17. رندر کلی
+--------------------------------------------------------------------------------- */
+function renderAll(){
+  renderDashboard();
+  renderTicker();
+  renderStocksGrid();
+  renderTable();
+  renderUserSelect();
+  renderPortfolio();
+  renderRankings();
+  renderNewsFeed();
+  if(activeStockId && $('#stockModalOverlay').classList.contains('show')){
+    renderStockModal();
+  }
+  flashMap = {};
+}
+
+/* ---------------------------------------------------------------------------------
+   18. راه‌اندازی برنامه
+--------------------------------------------------------------------------------- */
+function init(){
+  // اول از LocalStorage بارگذاری می‌کنیم تا سریع نمایش داده شه
+  state = loadState();
+  getIndexValue._last = state.baseIndex;
+  bindGlobalEvents();
+  renderAll();
+  renderClock();
+  setInterval(renderClock, CLOCK_MS);
+  setInterval(simulateTick, TICK_MS);
+  setInterval(saveState, 15000);
+
+  // Firebase listener — هر تغییری از هر کاربر/ادمین فوری نمایش داده می‌شه
+  // یک بار اول Firebase را چک می‌کنیم، اگه داده داشت جایگزین می‌کنیم
+  DB_REF.once('value').then(snap=>{
+    const data = snap.val();
+    if(data && data.stocks && data.users){
+      data.users.forEach(u=>{ if(u.balance==='__INF__'||u.balance===null) u.balance = u.isAdmin ? Infinity : 5000000; });
+      // اگه Firebase جدیدتر از local است
+      if(!state.updatedAt || (data.updatedAt && data.updatedAt >= state.updatedAt)){
+        const prevUserId = state.currentUserId;
+        state = data;
+        if(prevUserId && state.users.find(u=>u.id===prevUserId)){
+          state.currentUserId = prevUserId;
+        }
+        const clone = JSON.parse(JSON.stringify(state, (k,v)=> v===Infinity ? "__INF__" : v));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(clone));
+        renderAll();
+      }
+    }
+    // بعد از اولین بارگذاری، listener را فعال کن
+    startFirebaseListener();
+  }).catch(()=>{
+    // اگه Firebase در دسترس نبود، همان local را داریم
+    startFirebaseListener();
+  });
+}
+
+document.addEventListener('DOMContentLoaded', init);
+})();
+
+</script>
+</body>
+</html>
